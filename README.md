@@ -73,7 +73,9 @@ VRSBench-Captioning-Analysis/
 ├── results/
 │   ├── figures/                   # Dataset audit plots (F01-F08) and sample galleries
 │   └── metrics/                   # Perturbation, speed, and decoding sweep CSVs
-├── docs/experiments.md            # Ablation tables, failure modes, and confounds
+├── docs/
+│   ├── experiments.md             # Ablation tables, failure modes, and confounds
+│   └── Task_1_Report_Final.pdf    # Compiled technical report
 ├── pyproject.toml
 ├── requirements.txt
 └── LICENSE
@@ -125,8 +127,10 @@ The CLI downloads `xiang709/VRSBench`, `chendelong/RemoteCLIP` (`RemoteCLIP-ViT-
 - **Template-aware training:** Run `configs/remoteclip_gpt2_tw025.yaml` (and `--template-weight` sweeps) for opener-downweighted and content-only loss masking, reporting both full-caption and opener-stripped metrics.
 - **Broader evaluation:** Add CIDEr, SPICE, CHAIR, CLIPScore, and spatial-relation checks across at least three random seeds, plus out-of-distribution evaluation on RSICD or RSITMD (accounting for RemoteCLIP's DOTA/DIOR pretraining overlap).
 - **Exposure-bias reduction:** Evaluate scheduled sampling or SCST to address the observed P1-to-P4 precision drop and epoch-5 validation divergence.
+- **Post-training with RLVR and on-policy distillation:** Test rollout-based RL (GRPO, ConSPO, GDPO, MO-GRPO) with verifiable object-recall and content-overlap rewards, alongside cross-modal on-policy distillation (X-OPD) from a stronger teacher to reduce exposure bias and spatial drift.
+- **Open-source VLM backbones, LoRA, and weight blending:** Benchmark modern open-source VLMs adapted with LoRA variants, and test linear weight blending (WiSE-FT) and checkpoint averaging to balance VRSBench grounding against out-of-distribution generalization.
 
-See [`docs/experiments.md`](docs/experiments.md) for full CNN-LSTM and preprocessing tables, qualitative hallucination examples, and experimental notes.
+See [`docs/experiments.md`](docs/experiments.md) for full CNN-LSTM and preprocessing tables, qualitative hallucination examples, and experimental notes, and [`docs/Task_1_Report_Final.pdf`](docs/Task_1_Report_Final.pdf) for the compiled report.
 
 ## References
 

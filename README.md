@@ -6,7 +6,7 @@ Empirical study of parameter-efficient vision-language bridges, training-time op
 
 ## Key Findings
 
-- **Bridge capacity dominated encoder choice** under our two-T4 budget: tiny prefix MLPs collapsed into repeated templates, while trainable GPT-2 cross-attention substantially improved caption quality. Because the two bridges differ by 49.5x in trainable parameters, this measures deployed capacity rather than a parameter-matched ablation.
+- **Cross-attention outperformed the 0.591M MLP bridge across both encoders** under our two-T4 budget: tiny prefix MLPs collapsed into repeated templates, while trainable GPT-2 cross-attention substantially improved caption quality. Because the two bridges differ by 49.5x in trainable parameters, this measures deployed capacity rather than a parameter-matched ablation.
 - **Template openers inflate text-overlap metrics:** recurring source and resolution phrases ("This high-resolution image from GoogleEarth...") make up roughly 35% of training words and 37% of validation words, lowering teacher-forced loss without requiring visual grounding.
 - **BERT-BLEU4 weakly detects visual corruption:** shuffling visual inputs barely moved BERT-BLEU4, while object-mention recall dropped sharply, exposing template reliance that aggregate overlap scores mask.
 

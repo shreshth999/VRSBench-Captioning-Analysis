@@ -1,18 +1,22 @@
 # Remote-Sensing Image Captioning on VRSBench
 
-An ongoing empirical study of parameter-efficient vision-language bridges, training-time optimizations, and visual-grounding failure modes for overhead image captioning on VRSBench.
+[![CI](https://github.com/shreshth999/VRSBench-Captioning-Analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/shreshth999/VRSBench-Captioning-Analysis/actions/workflows/ci.yml)
 
-Status: modular `src/` package and CLI scripts (`scripts/train.py`, `scripts/eval.py`, `scripts/infer.py`) are implemented and verified by CPU unit tests (`pytest tests/`). The current baseline pairs frozen RemoteCLIP ViT-B/32 with frozen GPT-2 and trainable cross-attention (29.253M trainable parameters out of 241.54M total), reaching 0.7268 BERT-BLEU4 on the 512-image development subset and 0.7191 (95% CI: [0.7173, 0.7209]) on the full 9,350-image validation split. Controlled follow-up ablations remain queued.
+Empirical study of parameter-efficient vision-language bridges, training-time optimizations, and visual-grounding failure modes for overhead image captioning on VRSBench. The main model pairs frozen RemoteCLIP ViT-B/32 with frozen GPT-2 and trainable cross-attention (29.25M trainable of 241.54M total parameters), achieving **0.7191** BERT-BLEU4 (95% CI: `[0.7173, 0.7209]`) on the full 9,350-image validation split.
 
-## Three experimental findings so far
+## Key Findings
 
-1. Bridge capacity drove larger gains than encoder choice under our compute budget. A 0.591M-parameter prefix MLP collapsed into repeated template on both OpenAI CLIP ViT-B/16 (0.6654) and RemoteCLIP ViT-B/32 (0.6413). Switching to trainable GPT-2 cross-attention layers raised development BERT-BLEU4 to 0.7185 (CLIP) and 0.7268 (RemoteCLIP). Because the two bridges differ by 49.5x in trainable parameters, this comparison measures deployed capacity rather than a parameter-matched ablation.
-2. Template openers inflate text-overlap metrics. Under our template filter, recurring source and resolution phrases (such as "This high-resolution image from GoogleEarth...") make up roughly 35% of training caption words and 37% of validation caption words. Predictable openers lower teacher-forced cross-entropy loss and raise semantic n-gram overlap without requiring visual grounding.
-3. BERT-BLEU4 is weakly sensitive to visual corruption. In a 512-image stress test on the fixed RemoteCLIP + GPT-2 checkpoint, shuffling images reduced BERT-BLEU4 by 0.0241 (0.7309 to 0.7068), whereas object-mention recall fell by 31.40 percentage points (46.99% to 15.59%). Pairing semantic overlap with a grounding-sensitive diagnostic exposes visual blindness that aggregate caption scores hide.
+- **Bridge capacity dominated encoder choice** under our two-T4 budget: tiny prefix MLPs collapsed into repeated templates, while trainable GPT-2 cross-attention substantially improved caption quality. Because the two bridges differ by 49.5x in trainable parameters, this measures deployed capacity rather than a parameter-matched ablation.
+- **Template openers inflate text-overlap metrics:** recurring source and resolution phrases ("This high-resolution image from GoogleEarth...") make up roughly 35% of training words and 37% of validation words, lowering teacher-forced loss without requiring visual grounding.
+- **BERT-BLEU4 weakly detects visual corruption:** shuffling visual inputs barely moved BERT-BLEU4, while object-mention recall dropped sharply, exposing template reliance that aggregate overlap scores mask.
 
-## Architecture comparison on VRSBench
+![Representative VRSBench image-caption pairs](results/figures/F05_sample_gallery.png)
 
-The table below summarizes the six verified model families evaluated on the fixed 512-image development subset (seed 42, single run on two Kaggle T4 GPUs).
+![Detected template opener length and share of VRSBench captions](results/figures/F04_template.png)
+
+## Architecture Comparison
+
+Six model families evaluated on the fixed 512-image development subset (seed 42, single run on two Kaggle T4 GPUs).
 
 | Model | Bridge | Total params | Trainable params | Dev BB4 | Peak epoch | Throughput | Notebook |
 |---|---|---:|---:|---:|---:|---:|---|
@@ -25,11 +29,11 @@ The table below summarizes the six verified model families evaluated on the fixe
 
 *`04_vit_gpt2_baseline.ipynb` oscillated between 0.692 and 0.7198 across epochs (LP = 0.853).
 
-Full-split validation on the selected RemoteCLIP ViT-B/32 + GPT-2 cross-attention configuration scored 0.7191 (95% CI: [0.7173, 0.7209]) across all 9,350 validation images ([`06c_remoteclip_gpt2_fullval.ipynb`](notebooks/06c_remoteclip_gpt2_fullval.ipynb)).
+Full-split evaluation of RemoteCLIP ViT-B/32 + GPT-2 cross-attention across all 9,350 validation images is recorded in [`06c_remoteclip_gpt2_fullval.ipynb`](notebooks/06c_remoteclip_gpt2_fullval.ipynb) (**0.7191**, 95% CI: `[0.7173, 0.7209]`).
 
-## Visual-grounding stress test
+## Visual-Grounding Stress Test
 
-The grounding_test diagnostic evaluates the fixed RemoteCLIP + GPT-2 cross-attention checkpoint without retraining across five input perturbations (512 images for BERT-BLEU4; 510 images and 605 annotated objects for object-mention recall). Raw CSVs live in `results/metrics/` and the notebook is [`07_grounding_test.ipynb`](notebooks/07_grounding_test.ipynb).
+The visual-grounding stress test evaluates the fixed RemoteCLIP + GPT-2 cross-attention checkpoint without retraining across five input perturbations (512 images for BERT-BLEU4; 510 images and 605 annotated objects for object-mention recall). Raw CSVs live in `results/metrics/`, and the notebook is [`07_grounding_test.ipynb`](notebooks/07_grounding_test.ipynb).
 
 | Visual input condition | BERT-BLEU4 | Object-mention recall | Mean length (words) |
 |---|---:|---:|---:|
@@ -39,9 +43,9 @@ The grounding_test diagnostic evaluates the fixed RemoteCLIP + GPT-2 cross-atten
 | Constant caption | 0.6578 | 22.81% | 30.00 |
 | Random caption | 0.6621 | 6.08% | 56.19 |
 
-Object-mention recall checks whether annotated class names appear in the generated caption. It does not measure object counts, attributes, or spatial relations (`left`, `right`, `top`, `bottom`), which remain frequent error modes. A post-hoc decoding sweep (`results/metrics/grounding_test_decoding_sweep.csv`) reached 0.7386 on the 512-image subset with greedy decoding and `no_repeat_ngram_size=3`, which has not yet been verified on the full 9,350-image split.
+Object-mention recall checks whether annotated class names appear in the generated text. It does not measure counts, attributes, or spatial relations (`left`, `right`, `top`, `bottom`). A post-hoc decoding sweep (`results/metrics/grounding_test_decoding_sweep.csv`) reached 0.7386 on the 512-image subset with greedy decoding and `no_repeat_ngram_size=3`, not yet tested on the full 9,350-image split.
 
-## Current RemoteCLIP + GPT-2 pipeline
+## Pipeline
 
 ```text
 512x512 RGB patch -> uint8 384x384 memmap cache -> bicubic 224x224 + CLIP norm
@@ -53,41 +57,49 @@ Object-mention recall checks whether annotated class names appear in the generat
 
 Training uses FP16 AMP with `GradScaler`, micro-batch size 32 with 2-step gradient accumulation (effective batch 64), AdamW (`lr=5e-5`, `weight_decay=1e-2`, zero decay on biases and LayerNorm), 300-step linear warmup with cosine decay to `0.05x`, gradient clipping at norm 1.0, label smoothing 0.1, and length-bucketed batching. Geometric augmentations are disabled because flips and rotations invalidate directional phrases in VRSBench captions.
 
-## Repository layout
+## Repository Layout
 
 ```text
-vrsbench-captioning/
-├── README.md
-├── LICENSE
-├── pyproject.toml
-├── requirements.txt
-├── configs/                       # YAML experiment configs (`remoteclip_gpt2.yaml`)
-├── src/                           # Modular config, data, model, metrics, train, eval, infer
-├── scripts/                       # CLI entry points for train, eval, and infer
-├── tests/                         # CPU unit tests for model, metrics, data, and configs
-├── notebooks/                     # 11 canonical executed/clean experiment notebooks
+VRSBench-Captioning-Analysis/
+├── .github/workflows/ci.yml       # Byte-compile, ruff lint, and pytest on CPU
+├── configs/
+│   ├── remoteclip_gpt2.yaml       # Reference RemoteCLIP ViT-B/32 config
+│   ├── openai_clip_vit_b32_gpt2.yaml  # Matched ViT-B/32 OpenAI CLIP control
+│   └── remoteclip_gpt2_tw025.yaml # Template opener loss weight ablation (0.25)
+├── src/                           # config, data, model, metrics, train, eval, infer
+├── scripts/                       # CLI entry points: train.py, eval.py, infer.py
+├── tests/                         # CPU unit tests for model, metrics, data, config
+├── notebooks/                     # 11 canonical experiment notebooks
 ├── results/
 │   ├── figures/                   # Dataset audit plots (F01-F08) and sample galleries
-│   └── metrics/                   # grounding_test, speed, and decoding sweep CSVs
-└── docs/
-    └── experiments.md             # Detailed ablations, failure analysis, and methodological confounds
+│   └── metrics/                   # Perturbation, speed, and decoding sweep CSVs
+├── docs/experiments.md            # Ablation tables, failure modes, and confounds
+├── pyproject.toml
+├── requirements.txt
+└── LICENSE
 ```
 
-## Install and run
+## Install and Run
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e ".[dev]"
 ```
 
-Train with per-epoch validation and best-checkpoint saving:
+Validate config overrides without downloading datasets or starting training:
+
+```bash
+python scripts/train.py --config configs/remoteclip_gpt2.yaml --dry-run
+```
+
+Train with per-epoch validation, run metadata snapshotting (`config.yaml`, `run_meta.json`), and best-checkpoint saving:
 
 ```bash
 python scripts/train.py --config configs/remoteclip_gpt2.yaml
 ```
 
-Evaluate a saved checkpoint (add `--grounding-test` for normal/shuffled/blank stress tests, or `--eval-samples 0` for all 9,350 validation images):
+Evaluate a checkpoint (add `--grounding-test` for normal/shuffled/blank stress tests, or `--eval-samples 0` for all 9,350 validation images):
 
 ```bash
 python scripts/eval.py --config configs/remoteclip_gpt2.yaml --checkpoint outputs/best_checkpoint.pt --grounding-test
@@ -105,16 +117,12 @@ Run offline CPU unit tests:
 pytest tests/
 ```
 
-The CLI downloads `xiang709/VRSBench`, `chendelong/RemoteCLIP` (`RemoteCLIP-ViT-B-32.pt`), `gpt2`, and `bert-base-uncased` from Hugging Face on first run. Override paths via `configs/remoteclip_gpt2.yaml`, CLI flags (`--data-dir`, `--cache-dir`, `--output-dir`), or environment variables (`VRSBENCH_DATA_DIR`, `VRSBENCH_CACHE_DIR`). Expect at least 15 GB of CUDA VRAM for training. The original standalone notebook remains at [`notebooks/06d_remoteclip_gpt2_clean_pipeline.ipynb`](notebooks/06d_remoteclip_gpt2_clean_pipeline.ipynb).
+The CLI downloads `xiang709/VRSBench`, `chendelong/RemoteCLIP` (`RemoteCLIP-ViT-B-32.pt`), `gpt2`, and `bert-base-uncased` from Hugging Face on first run. Override paths via YAML, CLI flags (`--data-dir`, `--cache-dir`, `--output-dir`), or environment variables (`VRSBENCH_DATA_DIR`, `VRSBENCH_CACHE_DIR`). Training expects at least 15 GB of CUDA VRAM. Trained checkpoints (~920 MB) are excluded from Git and reproduced via `scripts/train.py`.
 
-Trained checkpoints (~920 MB) are excluded from Git via `.gitignore` and will be published to Hugging Face Hub once the refactored training loop is verified.
+## Known Confounds & Open Work
 
-## Known confounds and active roadmap
-
-Every limitation below is tracked as an active engineering or experimental work item rather than left unaddressed:
-
-- **Controlled ablations:** Run a matched OpenAI CLIP ViT-B/32 baseline via `--backbone openai_clip_vit_b32` (removing the 196-token vs. 49-token patch-size confound against ViT-B/16) and a parameter-matched prefix mapper against cross-attention.
-- **Template-aware training:** Run `--template-weight` sweeps for opener-downweighted and content-only loss masking, and report both full-caption and opener-stripped metrics.
+- **Controlled ablations:** Run `configs/openai_clip_vit_b32_gpt2.yaml` to remove the ViT-B/16 (196 tokens) vs. ViT-B/32 (49 tokens) patch-size confound, and compare a parameter-matched prefix mapper against cross-attention.
+- **Template-aware training:** Run `configs/remoteclip_gpt2_tw025.yaml` (and `--template-weight` sweeps) for opener-downweighted and content-only loss masking, reporting both full-caption and opener-stripped metrics.
 - **Broader evaluation:** Add CIDEr, SPICE, CHAIR, CLIPScore, and spatial-relation checks across at least three random seeds, plus out-of-distribution evaluation on RSICD or RSITMD (accounting for RemoteCLIP's DOTA/DIOR pretraining overlap).
 - **Exposure-bias reduction:** Evaluate scheduled sampling or SCST to address the observed P1-to-P4 precision drop and epoch-5 validation divergence.
 

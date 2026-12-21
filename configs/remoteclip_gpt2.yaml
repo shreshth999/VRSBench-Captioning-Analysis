@@ -1,0 +1,45 @@
+# RemoteCLIP ViT-B/32 + GPT-2 Cross-Attention (reference configuration)
+seed: 42
+
+paths:
+  data_dir: ./data
+  cache_dir: ./cache
+  output_dir: ./outputs
+
+data:
+  hf_repo_id: xiang709/VRSBench
+  image_size: 384          # cached uint8 memmap size
+  encoder_size: 224        # vision encoder input size
+  max_len: 72              # max caption tokens incl. BOS/EOS
+  num_workers: 2
+  template_weight: 1.0  # 1.0 = uniform loss; <1.0 down-weights detected opener tokens
+
+model:
+  backbone: remoteclip_vit_b32   # remoteclip_vit_b32 | openai_clip_vit_b32 | openai_clip_vit_b16
+  remoteclip_repo_id: chendelong/RemoteCLIP
+  remoteclip_filename: RemoteCLIP-ViT-B-32.pt
+  decoder_name: gpt2
+  proj_hidden: 576
+  assert_trainable_params: 29252928
+
+train:
+  num_epochs: 10
+  batch_size: 32
+  grad_accum: 2            # effective batch size = 64
+  lr: 5.0e-5
+  weight_decay: 1.0e-2
+  warmup_steps: 300
+  min_lr_ratio: 0.05
+  max_grad_norm: 1.0
+  label_smoothing: 0.1
+  use_amp: true            # automatically disabled on CPU
+
+eval:
+  eval_samples: 512        # set null for full 9,350-image validation split
+  eval_batch_size: 16
+  bert_model_name: bert-base-uncased
+  beam_width: 4
+  no_repeat_ngram_size: 0
+  repetition_penalty: 1.0
+  length_penalty: 1.0
+  length_alpha: 0.5

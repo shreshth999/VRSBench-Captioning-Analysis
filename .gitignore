@@ -1,0 +1,48 @@
+# Large artifacts, datasets, caches, and checkpoints
+artifacts/
+data/
+cache/
+outputs/
+vrsbench_data/
+vrsbench_cache/
+kaggle_temp/
+.cache/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.npy
+*.npz
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+
+# Secrets / credentials
+.env
+kaggle.json
+*.key
+*.pem
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

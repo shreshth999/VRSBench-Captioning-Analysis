@@ -76,6 +76,8 @@ VRSBench-Captioning-Analysis/
 ├── docs/
 │   ├── experiments.md             # Ablation tables, failure modes, and confounds
 │   └── Task_1_Report_Final.pdf    # Compiled technical report
+├── extras/
+│   └── run_logs/                  # Extracted JSON histories and per-epoch sample predictions
 ├── pyproject.toml
 ├── requirements.txt
 └── LICENSE

@@ -1,17 +1,21 @@
-"""Training loop with per-epoch validation, JSONL/CSV logging, and best-checkpoint saving."""
+"""Training loop with per-epoch validation, run snapshotting, and best-checkpoint saving."""
 
 from __future__ import annotations
 
 import csv
 import json
+import logging
 import math
 import os
+import subprocess
 import time
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, Optional
 
 import numpy as np
 import torch
+import yaml
 from tqdm.auto import tqdm
 
 from src.config import ExperimentConfig, ensure_dirs, set_seed
@@ -29,6 +33,8 @@ from src.eval import evaluate_validation
 from src.metrics import BertPhraseEmbedder
 from src.model import build_captioner, count_parameters
 
+logger = logging.getLogger(__name__)
+
 
 def build_lr_lambda(total_steps: int, warmup_steps: int, min_lr_ratio: float):
     def lr_lambda(step: int) -> float:
@@ -38,6 +44,43 @@ def build_lr_lambda(total_steps: int, warmup_steps: int, min_lr_ratio: float):
         return min_lr_ratio + (1.0 - min_lr_ratio) * 0.5 * (1.0 + math.cos(math.pi * progress))
 
     return lr_lambda
+
+
+def _git_commit_hash() -> Optional[str]:
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        return out or None
+    except Exception:
+        return None
+
+
+def _write_run_snapshot(
+    output_dir: Path,
+    cfg: ExperimentConfig,
+    device: torch.device,
+    n_total: int,
+    n_train: int,
+) -> None:
+    (output_dir / "config.yaml").write_text(
+        yaml.safe_dump(cfg.to_dict(), sort_keys=False),
+        encoding="utf-8",
+    )
+    gpu_name = torch.cuda.get_device_name(device) if device.type == "cuda" else None
+    meta = {
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "git_commit": _git_commit_hash(),
+        "torch_version": torch.__version__,
+        "device": str(device),
+        "gpu_name": gpu_name,
+        "seed": cfg.seed,
+        "total_params": n_total,
+        "trainable_params": n_train,
+    }
+    (output_dir / "run_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
 
 def _append_metrics(jsonl_path: Path, csv_path: Path, row: Dict[str, object]) -> None:
@@ -52,6 +95,11 @@ def _append_metrics(jsonl_path: Path, csv_path: Path, row: Dict[str, object]) ->
 
 
 def run_training(cfg: ExperimentConfig) -> Path:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(message)s",
+        datefmt="%H:%M:%S",
+    )
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
     set_seed(cfg.seed)
     data_dir, cache_dir, output_dir = ensure_dirs(cfg)
@@ -59,12 +107,12 @@ def run_training(cfg: ExperimentConfig) -> Path:
     use_cuda = torch.cuda.is_available()
     device = torch.device("cuda" if use_cuda else "cpu")
     use_amp = bool(cfg.train.use_amp and use_cuda)
-    print(f"Device: {device} | AMP: {use_amp} | Backbone: {cfg.model.backbone}")
+    logger.info("Device: %s | AMP: %s | Backbone: %s", device, use_amp, cfg.model.backbone)
 
     files = download_vrsbench(cfg.data.hf_repo_id, data_dir)
     train_df = load_annotations(files["Annotations_train.zip"])
     val_df = load_annotations(files["Annotations_val.zip"])
-    print(f"Train captions: {len(train_df)} | Val captions: {len(val_df)}")
+    logger.info("Train captions: %d | Val captions: %d", len(train_df), len(val_df))
 
     tokenizer = build_gpt2_tokenizer(cfg.model.decoder_name)
     train_ids, train_lens, train_weights = tokenize_captions(
@@ -100,7 +148,9 @@ def run_training(cfg: ExperimentConfig) -> Path:
         assert_trainable_params=cfg.model.assert_trainable_params,
     ).to(device)
     n_total, n_train = count_parameters(model)
-    print(f"Total params: {n_total/1e6:.2f}M | Trainable: {n_train:,}")
+    logger.info("Total params: %.2fM | Trainable: %s", n_total / 1e6, f"{n_train:,}")
+
+    _write_run_snapshot(output_dir, cfg, device, n_total, n_train)
 
     decay = [p for _, p in model.named_parameters() if p.requires_grad and p.ndim > 1]
     no_decay = [p for _, p in model.named_parameters() if p.requires_grad and p.ndim <= 1]
@@ -202,9 +252,15 @@ def run_training(cfg: ExperimentConfig) -> Path:
             "seconds": round(elapsed, 1),
         }
         _append_metrics(jsonl_path, csv_path, row)
-        print(
-            f"Epoch {epoch+1:>2}/{cfg.train.num_epochs} | train loss {train_loss:.4f} | "
-            f"dev BB4 {dev_bb4:.4f} (P1 {row['p1']:.3f} P4 {row['p4']:.3f}) | {elapsed:.0f}s"
+        logger.info(
+            "Epoch %2d/%d | train loss %.4f | dev BB4 %.4f (P1 %.3f P4 %.3f) | %.0fs",
+            epoch + 1,
+            cfg.train.num_epochs,
+            train_loss,
+            dev_bb4,
+            row["p1"],
+            row["p4"],
+            elapsed,
         )
 
         ckpt = {
@@ -217,7 +273,7 @@ def run_training(cfg: ExperimentConfig) -> Path:
         if dev_bb4 > best_bb4:
             best_bb4 = dev_bb4
             torch.save(ckpt, best_path)
-            print(f"  Saved new best checkpoint to {best_path} (dev BB4 {best_bb4:.4f})")
+            logger.info("Saved new best checkpoint to %s (dev BB4 %.4f)", best_path, best_bb4)
 
-    print(f"Training complete. Best dev BB4: {best_bb4:.4f} | Checkpoint: {best_path}")
+    logger.info("Training complete. Best dev BB4: %.4f | Checkpoint: %s", best_bb4, best_path)
     return best_path

@@ -148,6 +148,12 @@ def build_image_cache(
             for n in zf.namelist()
             if not n.endswith("/") and not n.startswith("__MACOSX")
         }
+        missing = [img_id for img_id in image_ids if img_id not in members]
+        if missing:
+            sample = ", ".join(missing[:5])
+            raise KeyError(
+                f"{len(missing)} image ID(s) missing from {zip_path.name} (first few: {sample})"
+            )
         arr = np.lib.format.open_memmap(
             out_path,
             mode="w+",

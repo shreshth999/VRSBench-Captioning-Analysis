@@ -3,12 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 
 def parse_args() -> argparse.Namespace:
@@ -31,13 +25,19 @@ def parse_args() -> argparse.Namespace:
         help="Override data.template_weight (1.0 = uniform loss).",
     )
     parser.add_argument("--seed", type=int, default=None, help="Override random seed.")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate config and print resolved YAML without downloading data or training.",
+    )
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+    import yaml
+
     from src.config import load_config
-    from src.train import run_training
 
     overrides = {
         "seed": args.seed,
@@ -49,6 +49,12 @@ def main() -> None:
         "data.template_weight": args.template_weight,
     }
     cfg = load_config(args.config, overrides=overrides)
+    if args.dry_run:
+        print(yaml.safe_dump(cfg.to_dict(), sort_keys=False))
+        return
+
+    from src.train import run_training
+
     run_training(cfg)
 
 

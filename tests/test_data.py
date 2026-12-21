@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import zipfile
+
 import numpy as np
-import torch
+import pytest
 
 from src.config import load_config
 from src.data import (
     CaptionDataset,
+    build_image_cache,
     collate_captions,
     detect_opener_char_end,
     make_length_bucketed_batches,
@@ -75,3 +78,24 @@ def test_config_env_and_cli_overrides(monkeypatch):
     assert cfg.paths.data_dir == "/tmp/cli_data"
     assert cfg.paths.cache_dir == "/tmp/env_cache"
     assert cfg.data.template_weight == 0.25
+
+
+def test_config_validation_rejects_invalid_values():
+    with pytest.raises(ValueError, match="backbone"):
+        load_config("configs/remoteclip_gpt2.yaml", overrides={"model.backbone": "bad_backbone"})
+    with pytest.raises(ValueError, match="train.lr"):
+        load_config("configs/remoteclip_gpt2.yaml", overrides={"train.lr": 0.0})
+    with pytest.raises(ValueError, match="train.batch_size"):
+        load_config("configs/remoteclip_gpt2.yaml", overrides={"train.batch_size": 0})
+    with pytest.raises(ValueError, match="data.max_len"):
+        load_config("configs/remoteclip_gpt2.yaml", overrides={"data.max_len": 1})
+    with pytest.raises(ValueError, match="eval.eval_samples"):
+        load_config("configs/remoteclip_gpt2.yaml", overrides={"eval.eval_samples": 0})
+
+
+def test_build_image_cache_checks_missing_ids(tmp_path):
+    zip_path = tmp_path / "imgs.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("present.png", b"not-a-real-png")
+    with pytest.raises(KeyError, match="missing_1.png"):
+        build_image_cache(["present.png", "missing_1.png"], zip_path, tmp_path / "cache", "val", 32)

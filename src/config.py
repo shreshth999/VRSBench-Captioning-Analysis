@@ -79,6 +79,40 @@ class ExperimentConfig:
         return asdict(self)
 
 
+SUPPORTED_BACKBONES = (
+    "remoteclip_vit_b32",
+    "openai_clip_vit_b32",
+    "openai_clip_vit_b16",
+)
+
+
+def validate_config(cfg: ExperimentConfig) -> None:
+    """Validate configuration fields upfront before downloading data or weights."""
+    if cfg.model.backbone not in SUPPORTED_BACKBONES:
+        raise ValueError(
+            f"Unsupported model.backbone '{cfg.model.backbone}'. "
+            f"Choose from: {list(SUPPORTED_BACKBONES)}"
+        )
+    if not (0.0 <= cfg.data.template_weight <= 1.0):
+        raise ValueError(
+            f"data.template_weight must be in [0.0, 1.0], got {cfg.data.template_weight}"
+        )
+    if cfg.train.lr <= 0:
+        raise ValueError(f"train.lr must be > 0, got {cfg.train.lr}")
+    if cfg.train.batch_size < 1:
+        raise ValueError(f"train.batch_size must be >= 1, got {cfg.train.batch_size}")
+    if cfg.train.grad_accum < 1:
+        raise ValueError(f"train.grad_accum must be >= 1, got {cfg.train.grad_accum}")
+    if cfg.train.num_epochs < 1:
+        raise ValueError(f"train.num_epochs must be >= 1, got {cfg.train.num_epochs}")
+    if cfg.data.max_len < 2:
+        raise ValueError(f"data.max_len must be >= 2, got {cfg.data.max_len}")
+    if cfg.eval.eval_samples is not None and cfg.eval.eval_samples < 1:
+        raise ValueError(
+            f"eval.eval_samples must be null or >= 1, got {cfg.eval.eval_samples}"
+        )
+
+
 def _merge_section(cls, raw: Optional[Dict[str, Any]]):
     values = raw or {}
     valid = {f.name for f in cls.__dataclass_fields__.values()}
@@ -131,10 +165,7 @@ def load_config(
                     raise ValueError(f"Unknown override key: {key}")
                 setattr(cfg, key, value)
 
-    if not (0.0 <= cfg.data.template_weight <= 1.0):
-        raise ValueError(
-            f"data.template_weight must be in [0.0, 1.0], got {cfg.data.template_weight}"
-        )
+    validate_config(cfg)
     return cfg
 
 

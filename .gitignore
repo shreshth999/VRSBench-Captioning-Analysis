@@ -31,6 +31,7 @@ env/
 .ipynb_checkpoints/
 .pytest_cache/
 .mypy_cache/
+*.egg-info/
 
 # Secrets / credentials
 .env

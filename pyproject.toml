@@ -1,3 +1,44 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vrsbench-captioning"
+version = "0.1.0"
+description = "Remote-sensing image captioning on VRSBench with frozen RemoteCLIP/CLIP encoders and GPT-2 cross-attention."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+  "torch>=2.1.0,<3.0.0",
+  "torchvision>=0.16.0,<1.0.0",
+  "transformers>=4.38.0,<5.0.0",
+  "open_clip_torch>=2.24.0,<3.0.0",
+  "huggingface_hub>=0.20.0,<1.0.0",
+  "numpy>=1.24.0,<3.0.0",
+  "pandas>=2.0.0,<3.0.0",
+  "Pillow>=10.0.0,<12.0.0",
+  "tqdm>=4.66.0,<5.0.0",
+  "pyyaml>=6.0,<7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+  "ruff>=0.6.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
